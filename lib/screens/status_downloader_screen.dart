@@ -59,11 +59,24 @@ class _StatusDownloaderScreenState extends State<StatusDownloaderScreen>
       final deviceInfo = DeviceInfoPlugin();
       final androidInfo = await deviceInfo.androidInfo;
       
-      if (androidInfo.version.sdkInt >= 30) {
-        // Android 11+ requires MANAGE_EXTERNAL_STORAGE for direct file access to Media paths
-        var status = await Permission.manageExternalStorage.status;
+      if (androidInfo.version.sdkInt >= 33) {
+        // Android 13+ requires READ_MEDIA_IMAGES and READ_MEDIA_VIDEO
+        var imageStatus = await Permission.photos.status;
+        var videoStatus = await Permission.videos.status;
+
+        if (!imageStatus.isGranted) {
+          imageStatus = await Permission.photos.request();
+        }
+        if (!videoStatus.isGranted) {
+          videoStatus = await Permission.videos.request();
+        }
+
+        granted = imageStatus.isGranted && videoStatus.isGranted;
+      } else if (androidInfo.version.sdkInt >= 30) {
+        // Android 11-12: use READ_EXTERNAL_STORAGE
+        var status = await Permission.storage.status;
         if (!status.isGranted) {
-          status = await Permission.manageExternalStorage.request();
+          status = await Permission.storage.request();
         }
         granted = status.isGranted;
       } else {
@@ -147,15 +160,9 @@ class _StatusDownloaderScreenState extends State<StatusDownloaderScreen>
       final ext = file.path.split('.').last.toLowerCase();
       final isVideo = ext == 'mp4';
       
-      // Use path_provider for a more reliable directory
-      Directory? downloadsDir;
-      if (Platform.isAndroid) {
-        downloadsDir = Directory('/storage/emulated/0/Download');
-      } else {
-        downloadsDir = await getApplicationDocumentsDirectory();
-      }
-      
-      final saveDir = Directory('${downloadsDir.path}/WATools');
+      // Use app's internal directory for storing downloaded statuses
+      final appDir = await getApplicationDocumentsDirectory();
+      final saveDir = Directory('${appDir.path}/WATools');
       if (!await saveDir.exists()) await saveDir.create(recursive: true);
       
       final fileName = 'WA_${DateTime.now().millisecondsSinceEpoch}.$ext';
@@ -174,7 +181,7 @@ class _StatusDownloaderScreenState extends State<StatusDownloaderScreen>
       );
       
       await box.add(downloaded);
-      if (mounted) _showSuccessSnackBar('Saved to Downloads/WATools');
+      if (mounted) _showSuccessSnackBar('Status saved successfully');
     } catch (e) {
       debugPrint('Download error: $e');
       if (mounted) _showErrorSnackBar('Download failed: $e');
