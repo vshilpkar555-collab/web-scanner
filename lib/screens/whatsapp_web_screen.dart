@@ -173,8 +173,6 @@ class _WhatsAppWebScreenState extends State<WhatsAppWebScreen>
                         ),
             ),
 
-            // Bottom Navigation Bar
-            _buildWebNavBar(isDark),
           ],
         ),
       ),
